@@ -5,9 +5,9 @@ import {
   BodyType,
   OffThreadPhysicsClient,
   ShapeType,
-} from 'nativescript-rapier';
+} from '@herefishyfish/nativescript-rapier3d';
 
-export type SceneKind = 'three' | 'pixi';
+export type SceneKind = 'three' | 'pixi' | 'pixi2d';
 
 export type VisualShapeKind = 'box' | 'sphere';
 

@@ -11,7 +11,7 @@ import {
   Point3D,
   StandardMaterial,
 } from 'pixi3d/pixi7';
-import { TRANSFORM_STRIDE } from 'nativescript-rapier';
+import { TRANSFORM_STRIDE } from '@herefishyfish/nativescript-rapier3d';
 import { CanvasSurface, PhysicsDemoScene, TrackedBody } from './scene.types';
 
 interface PixiBodyBinding {

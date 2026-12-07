@@ -23,14 +23,11 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run default parallel physics tests
+      - name: Run default parallel physics tests (3D + 2D + common)
         run: cargo test --workspace
 
-      - name: Run deterministic feature tests
-        run: cargo test -p rapier-napi --no-default-features --features deterministic
-
-      - name: Run rapier2d feature tests
-        run: cargo test -p rapier-napi --features rapier2d
+      - name: Run deterministic feature tests (3D + 2D)
+        run: cargo test -p rapier3d-napi -p rapier2d-napi --no-default-features --features deterministic
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -44,9 +41,9 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Build plugin & typecheck workspace
+      - name: Build plugins & typecheck workspace
         run: |
-          pnpm run build:plugin
+          pnpm run build:plugins
           pnpm run typecheck
 
   build-linux:
@@ -58,10 +55,10 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
-            artifact: rapier_napi.linux-x64-gnu.node
+            suffix: linux-x64-gnu.node
             linker: ""
           - target: aarch64-unknown-linux-gnu
-            artifact: rapier_napi.linux-arm64-gnu.node
+            suffix: linux-arm64-gnu.node
             linker: aarch64-linux-gnu-gcc
     steps:
       - uses: actions/checkout@v4
@@ -82,20 +79,26 @@ jobs:
         with:
           key: linux-${{ matrix.target }}
 
-      - name: Build cdylib for ${{ matrix.target }}
+      - name: Build 3D & 2D cdylibs for ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.linker }}
-        run: cargo build --release -p rapier-napi --target ${{ matrix.target }}
+        run: cargo build --release -p rapier3d-napi -p rapier2d-napi --target ${{ matrix.target }}
 
-      - name: Stage artifact into packages/nativescript-rapier/platforms/linux/
+      - name: Stage Linux artifacts
         run: |
-          mkdir -p packages/nativescript-rapier/platforms/linux
-          cp target/${{ matrix.target }}/release/librapier_napi.so packages/nativescript-rapier/platforms/linux/${{ matrix.artifact }}
+          mkdir -p packages/nativescript-rapier3d/platforms/linux packages/nativescript-rapier2d/platforms/linux
+          cp target/${{ matrix.target }}/release/librapier3d_napi.so packages/nativescript-rapier3d/platforms/linux/rapier3d_napi.${{ matrix.suffix }}
+          cp target/${{ matrix.target }}/release/librapier2d_napi.so packages/nativescript-rapier2d/platforms/linux/rapier2d_napi.${{ matrix.suffix }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-${{ matrix.target }}
-          path: packages/nativescript-rapier/platforms/linux/${{ matrix.artifact }}
+          name: linux-3d-${{ matrix.target }}
+          path: packages/nativescript-rapier3d/platforms/linux/rapier3d_napi.${{ matrix.suffix }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-2d-${{ matrix.target }}
+          path: packages/nativescript-rapier2d/platforms/linux/rapier2d_napi.${{ matrix.suffix }}
 
   build-windows:
     name: Build Windows (${{ matrix.target }})
@@ -106,10 +109,10 @@ jobs:
       matrix:
         include:
           - target: x86_64-pc-windows-msvc
-            artifact: rapier_napi.win32-x64-msvc.node
+            suffix: win32-x64-msvc.node
             arch: x64
           - target: aarch64-pc-windows-msvc
-            artifact: rapier_napi.win32-arm64-msvc.node
+            suffix: win32-arm64-msvc.node
             arch: arm64
     steps:
       - uses: actions/checkout@v4
@@ -124,22 +127,26 @@ jobs:
         with:
           key: windows-${{ matrix.target }}
 
-      - name: Build cdylib for ${{ matrix.target }}
-        run: cargo build --release -p rapier-napi --target ${{ matrix.target }}
+      - name: Build 3D & 2D cdylibs for ${{ matrix.target }}
+        run: cargo build --release -p rapier3d-napi -p rapier2d-napi --target ${{ matrix.target }}
 
-      - name: Stage artifact into packages/nativescript-rapier/platforms/windows/
+      - name: Stage Windows artifacts
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "packages/nativescript-rapier/platforms/windows/${{ matrix.arch }}" | Out-Null
-          Copy-Item -Force "target/${{ matrix.target }}/release/rapier_napi.dll" "packages/nativescript-rapier/platforms/windows/${{ matrix.artifact }}"
-          Copy-Item -Force "target/${{ matrix.target }}/release/rapier_napi.dll" "packages/nativescript-rapier/platforms/windows/${{ matrix.arch }}/rapier_napi.node"
+          New-Item -ItemType Directory -Force -Path "packages/nativescript-rapier3d/platforms/windows/${{ matrix.arch }}" | Out-Null
+          New-Item -ItemType Directory -Force -Path "packages/nativescript-rapier2d/platforms/windows/${{ matrix.arch }}" | Out-Null
+          Copy-Item -Force "target/${{ matrix.target }}/release/rapier3d_napi.dll" "packages/nativescript-rapier3d/platforms/windows/${{ matrix.arch }}/rapier3d_napi.node"
+          Copy-Item -Force "target/${{ matrix.target }}/release/rapier2d_napi.dll" "packages/nativescript-rapier2d/platforms/windows/${{ matrix.arch }}/rapier2d_napi.node"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-${{ matrix.target }}
-          path: |
-            packages/nativescript-rapier/platforms/windows/${{ matrix.artifact }}
-            packages/nativescript-rapier/platforms/windows/${{ matrix.arch }}/rapier_napi.node
+          name: windows-3d-${{ matrix.target }}
+          path: packages/nativescript-rapier3d/platforms/windows/${{ matrix.arch }}/rapier3d_napi.node
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-2d-${{ matrix.target }}
+          path: packages/nativescript-rapier2d/platforms/windows/${{ matrix.arch }}/rapier2d_napi.node
 
   build-xbox-gdk:
     name: Build Xbox GDK (x86_64-pc-windows-msvc)
@@ -158,13 +165,9 @@ jobs:
         with:
           key: xbox-gdk-x64
 
-      - name: Build Xbox GDK x64 native addon
+      - name: Build Xbox GDK x64 native addons (3D + 2D)
         shell: pwsh
         env:
-          # When running on a self-hosted Xbox GDK runner with GDK_LIB_DIR set,
-          # link against kernelx.lib and xgameplatform.lib via /NODEFAULTLIB:kernel32.lib.
-          # On standard GitHub-hosted windows-latest runners, produce an ABI-compatible
-          # Win64 x64 build with Xbox-safe CRT flags and AVX2 codegen.
           GDK_LIB_DIR: ${{ vars.XBOX_GDK_LIB_DIR }}
         run: |
           $flags = @("-C", "target-cpu=x86-64-v3")
@@ -177,18 +180,25 @@ jobs:
             )
           }
           $env:RUSTFLAGS = ($flags -join " ")
-          cargo build --release -p rapier-napi --target x86_64-pc-windows-msvc
+          cargo build --release -p rapier3d-napi -p rapier2d-napi --target x86_64-pc-windows-msvc
 
-      - name: Stage Xbox artifact into packages/nativescript-rapier/platforms/windows/
+      - name: Stage Xbox artifacts
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path packages/nativescript-rapier/platforms/windows | Out-Null
-          Copy-Item -Force "target/x86_64-pc-windows-msvc/release/rapier_napi.dll" "packages/nativescript-rapier/platforms/windows/rapier_napi.xbox-x64.node"
+          New-Item -ItemType Directory -Force -Path packages/nativescript-rapier3d/platforms/windows | Out-Null
+          New-Item -ItemType Directory -Force -Path packages/nativescript-rapier2d/platforms/windows | Out-Null
+          Copy-Item -Force "target/x86_64-pc-windows-msvc/release/rapier3d_napi.dll" "packages/nativescript-rapier3d/platforms/windows/rapier3d_napi.xbox-x64.node"
+          Copy-Item -Force "target/x86_64-pc-windows-msvc/release/rapier2d_napi.dll" "packages/nativescript-rapier2d/platforms/windows/rapier2d_napi.xbox-x64.node"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: xbox-gdk-x64
-          path: packages/nativescript-rapier/platforms/windows/rapier_napi.xbox-x64.node
+          name: xbox-3d-x64
+          path: packages/nativescript-rapier3d/platforms/windows/rapier3d_napi.xbox-x64.node
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xbox-2d-x64
+          path: packages/nativescript-rapier2d/platforms/windows/rapier2d_napi.xbox-x64.node
 
   build-android:
     name: Build Android (${{ matrix.abi }})
@@ -222,18 +232,24 @@ jobs:
         with:
           key: android-${{ matrix.abi }}
 
-      - name: Build Android shared library (${{ matrix.abi }})
+      - name: Build Android 3D & 2D shared libraries (${{ matrix.abi }})
         run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}}"
-          cargo ndk --platform 24 -t ${{ matrix.abi }} -o packages/nativescript-rapier/platforms/android/src/main/jniLibs build --release -p rapier-napi
+          cargo ndk --platform 24 -t ${{ matrix.abi }} -o packages/nativescript-rapier3d/platforms/android/src/main/jniLibs build --release -p rapier3d-napi
+          cargo ndk --platform 24 -t ${{ matrix.abi }} -o packages/nativescript-rapier2d/platforms/android/src/main/jniLibs build --release -p rapier2d-napi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: android-${{ matrix.abi }}
-          path: packages/nativescript-rapier/platforms/android/src/main/jniLibs/${{ matrix.abi }}/librapier_napi.so
+          name: android-3d-${{ matrix.abi }}
+          path: packages/nativescript-rapier3d/platforms/android/src/main/jniLibs/${{ matrix.abi }}/librapier3d_napi.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-2d-${{ matrix.abi }}
+          path: packages/nativescript-rapier2d/platforms/android/src/main/jniLibs/${{ matrix.abi }}/librapier2d_napi.so
 
   build-ios:
-    name: Build iOS XCFramework (device + simulator)
+    name: Build iOS XCFrameworks (device + simulator)
     needs: test-and-typecheck
     runs-on: macos-15
     steps:
@@ -249,31 +265,49 @@ jobs:
         with:
           key: ios-xcframework
 
-      - name: Build static libraries for iOS device and arm64 simulator
+      - name: Build 3D & 2D static libraries for iOS device and arm64 simulator
         run: |
-          cargo rustc --release -p rapier-napi --target aarch64-apple-ios --crate-type=staticlib
-          cargo rustc --release -p rapier-napi --target aarch64-apple-ios-sim --crate-type=staticlib
+          cargo rustc --release -p rapier3d-napi --target aarch64-apple-ios --crate-type=staticlib
+          cargo rustc --release -p rapier3d-napi --target aarch64-apple-ios-sim --crate-type=staticlib
+          cargo rustc --release -p rapier2d-napi --target aarch64-apple-ios --crate-type=staticlib
+          cargo rustc --release -p rapier2d-napi --target aarch64-apple-ios-sim --crate-type=staticlib
 
-      - name: Package RapierNapi.xcframework
+      - name: Package Rapier3dNapi.xcframework & Rapier2dNapi.xcframework
         run: |
-          rm -rf packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
-          mkdir -p target/ios-headers
-          cp packages/nativescript-rapier/platforms/ios/src/rapier_napi.h target/ios-headers/
-          cp packages/nativescript-rapier/platforms/ios/src/module.modulemap target/ios-headers/
+          rm -rf packages/nativescript-rapier3d/platforms/ios/Rapier3dNapi.xcframework
+          mkdir -p target/ios-headers-3d
+          cp packages/nativescript-rapier3d/platforms/ios/src/rapier3d_napi.h target/ios-headers-3d/
+          cp packages/nativescript-rapier3d/platforms/ios/src/module.modulemap target/ios-headers-3d/
           xcodebuild -create-xcframework \
-            -library target/aarch64-apple-ios/release/librapier_napi.a \
-            -headers target/ios-headers \
-            -library target/aarch64-apple-ios-sim/release/librapier_napi.a \
-            -headers target/ios-headers \
-            -output packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+            -library target/aarch64-apple-ios/release/librapier3d_napi.a \
+            -headers target/ios-headers-3d \
+            -library target/aarch64-apple-ios-sim/release/librapier3d_napi.a \
+            -headers target/ios-headers-3d \
+            -output packages/nativescript-rapier3d/platforms/ios/Rapier3dNapi.xcframework
+
+          rm -rf packages/nativescript-rapier2d/platforms/ios/Rapier2dNapi.xcframework
+          mkdir -p target/ios-headers-2d
+          cp packages/nativescript-rapier2d/platforms/ios/src/rapier2d_napi.h target/ios-headers-2d/
+          cp packages/nativescript-rapier2d/platforms/ios/src/module.modulemap target/ios-headers-2d/
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios/release/librapier2d_napi.a \
+            -headers target/ios-headers-2d \
+            -library target/aarch64-apple-ios-sim/release/librapier2d_napi.a \
+            -headers target/ios-headers-2d \
+            -output packages/nativescript-rapier2d/platforms/ios/Rapier2dNapi.xcframework
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-xcframework
-          path: packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+          name: ios-3d-xcframework
+          path: packages/nativescript-rapier3d/platforms/ios/Rapier3dNapi.xcframework
 
-  package-plugin:
-    name: Assemble Multi-Platform Plugin Tarball
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-2d-xcframework
+          path: packages/nativescript-rapier2d/platforms/ios/Rapier2dNapi.xcframework
+
+  package-plugins:
+    name: Assemble Multi-Platform Plugin Tarballs (3D & 2D)
     needs: [build-linux, build-windows, build-xbox-gdk, build-android, build-ios]
     runs-on: ubuntu-latest
     steps:
@@ -283,24 +317,31 @@ jobs:
         with:
           path: ci-artifacts
 
-      - name: Place prebuilt native artifacts into packages/nativescript-rapier/platforms/
+      - name: Place prebuilt native artifacts into 3D and 2D packages
         run: |
-          mkdir -p packages/nativescript-rapier/platforms/linux
-          mkdir -p packages/nativescript-rapier/platforms/windows
-          mkdir -p packages/nativescript-rapier/platforms/android/src/main/jniLibs/arm64-v8a
-          mkdir -p packages/nativescript-rapier/platforms/android/src/main/jniLibs/armeabi-v7a
-          mkdir -p packages/nativescript-rapier/platforms/android/src/main/jniLibs/x86_64
-          mkdir -p packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+          for dim in 3d 2d; do
+            pkg="packages/nativescript-rapier${dim}"
+            lib="rapier${dim}_napi"
+            fw=$([ "$dim" = "3d" ] && echo "Rapier3dNapi.xcframework" || echo "Rapier2dNapi.xcframework")
 
-          cp ci-artifacts/linux-x86_64-unknown-linux-gnu/* packages/nativescript-rapier/platforms/linux/
-          cp ci-artifacts/linux-aarch64-unknown-linux-gnu/* packages/nativescript-rapier/platforms/linux/
-          cp -R ci-artifacts/windows-x86_64-pc-windows-msvc/. packages/nativescript-rapier/platforms/windows/
-          cp -R ci-artifacts/windows-aarch64-pc-windows-msvc/. packages/nativescript-rapier/platforms/windows/
-          cp ci-artifacts/xbox-gdk-x64/* packages/nativescript-rapier/platforms/windows/
-          cp ci-artifacts/android-arm64-v8a/librapier_napi.so packages/nativescript-rapier/platforms/android/src/main/jniLibs/arm64-v8a/
-          cp ci-artifacts/android-armeabi-v7a/librapier_napi.so packages/nativescript-rapier/platforms/android/src/main/jniLibs/armeabi-v7a/
-          cp ci-artifacts/android-x86_64/librapier_napi.so packages/nativescript-rapier/platforms/android/src/main/jniLibs/x86_64/
-          cp -R ci-artifacts/ios-xcframework/* packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework/
+            mkdir -p "$pkg/platforms/linux"
+            mkdir -p "$pkg/platforms/windows/x64"
+            mkdir -p "$pkg/platforms/windows/arm64"
+            mkdir -p "$pkg/platforms/android/src/main/jniLibs/arm64-v8a"
+            mkdir -p "$pkg/platforms/android/src/main/jniLibs/armeabi-v7a"
+            mkdir -p "$pkg/platforms/android/src/main/jniLibs/x86_64"
+            mkdir -p "$pkg/platforms/ios/$fw"
+
+            cp ci-artifacts/linux-${dim}-x86_64-unknown-linux-gnu/* "$pkg/platforms/linux/"
+            cp ci-artifacts/linux-${dim}-aarch64-unknown-linux-gnu/* "$pkg/platforms/linux/"
+            cp ci-artifacts/windows-${dim}-x86_64-pc-windows-msvc/* "$pkg/platforms/windows/x64/"
+            cp ci-artifacts/windows-${dim}-aarch64-pc-windows-msvc/* "$pkg/platforms/windows/arm64/"
+            cp ci-artifacts/xbox-${dim}-x64/* "$pkg/platforms/windows/"
+            cp ci-artifacts/android-${dim}-arm64-v8a/lib${lib}.so "$pkg/platforms/android/src/main/jniLibs/arm64-v8a/"
+            cp ci-artifacts/android-${dim}-armeabi-v7a/lib${lib}.so "$pkg/platforms/android/src/main/jniLibs/armeabi-v7a/"
+            cp ci-artifacts/android-${dim}-x86_64/lib${lib}.so "$pkg/platforms/android/src/main/jniLibs/x86_64/"
+            cp -R ci-artifacts/ios-${dim}-xcframework/* "$pkg/platforms/ios/$fw/"
+          done
 
       - name: Setup pnpm & Node.js
         uses: pnpm/action-setup@v4
@@ -309,14 +350,16 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Build and pack nativescript-rapier
+      - name: Build and pack nativescript-rapier3d & nativescript-rapier2d
         run: |
           pnpm install --no-frozen-lockfile
-          pnpm run build:plugin
-          cd packages/nativescript-rapier
-          npm pack
+          pnpm run build:plugins
+          (cd packages/nativescript-rapier3d && npm pack)
+          (cd packages/nativescript-rapier2d && npm pack)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nativescript-rapier-tgz
-          path: packages/nativescript-rapier/*.tgz
+          name: nativescript-rapier-tarballs
+          path: |
+            packages/nativescript-rapier3d/*.tgz
+            packages/nativescript-rapier2d/*.tgz

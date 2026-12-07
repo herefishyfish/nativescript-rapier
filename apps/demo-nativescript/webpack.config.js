@@ -6,8 +6,12 @@ module.exports = (env) => {
 
   webpack.chainWebpack((config) => {
     config.resolve.alias.set(
-      'nativescript-rapier',
-      path.resolve(__dirname, '../../packages/nativescript-rapier')
+      '@herefishyfish/nativescript-rapier3d',
+      path.resolve(__dirname, '../../packages/nativescript-rapier3d')
+    );
+    config.resolve.alias.set(
+      '@herefishyfish/nativescript-rapier2d',
+      path.resolve(__dirname, '../../packages/nativescript-rapier2d')
     );
 
     config.resolve.merge({

@@ -6,6 +6,7 @@
 node_modules/
 dist/
 *.tsbuildinfo
+*.tgz
 
 # NativeScript build outputs
 apps/demo-nativescript/platforms/
@@ -13,12 +14,12 @@ apps/demo-nativescript/hooks/
 apps/demo-nativescript/.ns-plugins-build-data.json
 
 # Prebuilt native artifacts (populated by CI or local staging)
-packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework/
-packages/nativescript-rapier/platforms/android/src/main/jniLibs/**/*.so
-packages/nativescript-rapier/platforms/windows/**/*.node
-packages/nativescript-rapier/platforms/windows/**/*.dll
-packages/nativescript-rapier/platforms/linux/**/*.node
-packages/nativescript-rapier/platforms/linux/**/*.so
+packages/nativescript-rapier*/platforms/ios/*.xcframework/
+packages/nativescript-rapier*/platforms/android/src/main/jniLibs/**/*.so
+packages/nativescript-rapier*/platforms/windows/**/*.node
+packages/nativescript-rapier*/platforms/windows/**/*.dll
+packages/nativescript-rapier*/platforms/linux/**/*.node
+packages/nativescript-rapier*/platforms/linux/**/*.so
 
 # OS & editor
 .DS_Store

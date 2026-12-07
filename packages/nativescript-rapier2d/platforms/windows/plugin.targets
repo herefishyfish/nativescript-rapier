@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <_NSRapier2dArch Condition="'$(NSLibPlatform)' != ''">$(NSLibPlatform)</_NSRapier2dArch>
+    <_NSRapier2dArch Condition="'$(_NSRapier2dArch)' == '' and ('$(Platform)' == 'ARM64' or '$(Platform)' == 'arm64')">arm64</_NSRapier2dArch>
+    <_NSRapier2dArch Condition="'$(_NSRapier2dArch)' == '' or '$(_NSRapier2dArch)' == 'x86_64'">x64</_NSRapier2dArch>
+    <_NSRapier2dDir>$(MSBuildThisFileDirectory)$(_NSRapier2dArch)\</_NSRapier2dDir>
+  </PropertyGroup>
+
+  <Target Name="CopyNativeScriptRapier2d" AfterTargets="Build">
+    <ItemGroup>
+      <_NSRapier2dFiles Include="$(_NSRapier2dDir)*.node;$(_NSRapier2dDir)*.dll" />
+    </ItemGroup>
+    <Warning Text="[nativescript-rapier2d] No native module for $(_NSRapier2dArch) in $(_NSRapier2dDir); run pnpm run build:rust then pnpm run stage:windows." Condition="!Exists('$(_NSRapier2dDir)rapier2d_napi.node')" />
+    <Copy SourceFiles="@(_NSRapier2dFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

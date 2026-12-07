@@ -1,0 +1,4 @@
+module Rapier3dNapi {
+    header "rapier3d_napi.h"
+    export *
+}

@@ -622,14 +622,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "rapier-napi"
+name = "rapier-napi-common"
 version = "0.1.0"
 dependencies = [
  "napi",
- "napi-build",
- "napi-derive",
- "rapier2d",
- "rapier3d",
  "rayon",
 ]
 
@@ -657,6 +653,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rapier2d-napi"
+version = "0.1.0"
+dependencies = [
+ "napi",
+ "napi-build",
+ "napi-derive",
+ "rapier-napi-common",
+ "rapier2d",
+]
+
+[[package]]
 name = "rapier3d"
 version = "0.36.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -677,6 +684,17 @@ dependencies = [
  "static_assertions",
  "thiserror",
  "wide",
+]
+
+[[package]]
+name = "rapier3d-napi"
+version = "0.1.0"
+dependencies = [
+ "napi",
+ "napi-build",
+ "napi-derive",
+ "rapier-napi-common",
+ "rapier3d",
 ]
 
 [[package]]

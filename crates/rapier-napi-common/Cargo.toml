@@ -1,0 +1,16 @@
+[package]
+name = "rapier-napi-common"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared N-API slab, command ring, and native background-thread stepper primitives for rapier2d-napi and rapier3d-napi."
+
+[features]
+default = []
+parallel = ["dep:rayon"]
+
+[dependencies]
+napi = { version = "3.16.3", default-features = false, features = ["napi8"] }
+rayon = { version = "1.12.0", optional = true }

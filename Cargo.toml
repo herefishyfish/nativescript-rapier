@@ -1,6 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/rapier-napi"]
+members = [
+    "crates/rapier-napi-common",
+    "crates/rapier3d-napi",
+    "crates/rapier2d-napi",
+]
 
 [workspace.package]
 edition = "2024"

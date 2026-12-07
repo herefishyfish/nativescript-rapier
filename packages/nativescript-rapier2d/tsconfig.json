@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": true,
+    "sourceMap": true,
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": [
+    "common.ts",
+    "physics-slab.ts",
+    "client.ts",
+    "index.ts",
+    "index.ios.ts",
+    "index.android.ts",
+    "index.windows.ts",
+    "index.linux.ts"
+  ],
+  "exclude": ["dist", "node_modules", "platforms"]
+}

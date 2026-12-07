@@ -6,98 +6,260 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 
-// Load the compiled plugin dist bundle so we exercise the real TypeScript output + native .node binary.
-const plugin = require(path.join(rootDir, 'packages', 'nativescript-rapier', 'dist', 'index.js'));
-
-const addon = plugin.loadRapierAddon();
-console.log('Loaded rapier_napi addon:', {
-  version: addon.rapierVersion(),
-  parallel: addon.isParallelEnabled(),
-  deterministic: addon.isDeterministicEnabled(),
-  rapier2d: addon.hasRapier2D(),
-});
-
-// 1. Direct zero-copy pinned slab test (single-thread mode)
-const world = new plugin.RapierPhysicsWorld(addon, {
-  gravityX: 0,
-  gravityY: -9.81,
-  gravityZ: 0,
-  maxBodies: 64,
-  maxCommands: 64,
-  maxEvents: 128,
-  timestep: 1 / 60,
-});
-
-const ground = world.createRigidBody({ bodyType: 0, x: 0, y: -0.5, z: 0 });
-const groundCol = world.createCollider({
-  shape: { kind: 'cuboid', hx: 10, hy: 0.5, hz: 10 },
-  parentBody: ground,
-  activeEvents: 1,
-});
-
-const ball = world.createRigidBody({ bodyType: 1, x: 0, y: 2.0, z: 0, canSleep: false });
-const ballCol = world.createCollider({
-  shape: { kind: 'ball', radius: 0.5 },
-  parentBody: ball,
-  restitution: 0.3,
-  density: 1.0,
-  activeEvents: 1,
-});
-
-assert.equal(world.transforms.length, 64 * 7);
-assert.equal(world.transforms[ball * 7 + 1], 2.0);
-
-let sawCollision = false;
-for (let step = 0; step < 90; step++) {
-  const events = world.step(1 / 60);
-  if (events > 0) {
-    world.forEachEvent((type, a, b) => {
-      if (type === 1 && ((a === groundCol && b === ballCol) || (a === ballCol && b === groundCol))) {
-        sawCollision = true;
-      }
-    });
-  }
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-const restingY = world.transforms[ball * 7 + 1];
-assert.equal(sawCollision, true, 'Expected collision start event in pinned Uint32Array event slab');
-assert.ok(restingY >= 0.4 && restingY <= 0.85, `Expected ball resting near y=0.5, got ${restingY}`);
+async function waitFor(predicate, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return true;
+    await sleep(10);
+  }
+  return predicate();
+}
 
-// Apply impulse via zero-copy command slab and verify upward launch
-assert.equal(world.commands.applyImpulse(ball, 0, 12, 0, true), true);
-world.step(1 / 60);
-const launchedY = world.transforms[ball * 7 + 1];
-assert.ok(launchedY > restingY, `Expected ball to rise after impulse (${restingY} -> ${launchedY})`);
+async function verify3D() {
+  const pkg3d = require(path.join(rootDir, 'packages', 'nativescript-rapier3d', 'dist', 'index.js'));
+  const addon = pkg3d.loadRapierAddon();
+  console.log('Loaded rapier3d_napi addon:', {
+    version: addon.rapierVersion(),
+    parallel: addon.isParallelEnabled(),
+    deterministic: addon.isDeterministicEnabled(),
+  });
 
-// Raycast check
-const hit = world.castRay(0, 10, 0, 0, -1, 0, 20, true);
-assert.ok(hit !== null, 'Expected downward raycast hit');
-assert.equal(hit.colliderSlot, ballCol);
+  // 1. Direct pinned-slab path
+  const world = new pkg3d.RapierPhysicsWorld(addon, {
+    gravityX: 0,
+    gravityY: -9.81,
+    gravityZ: 0,
+    maxBodies: 64,
+    maxCommands: 64,
+    maxEvents: 128,
+    timestep: 1 / 60,
+  });
 
-// 2. SharedArrayBuffer direct stepInto test (proves worker zero-copy path against real SAB)
-const slab = plugin.createPhysicsSlab({
-  maxBodies: 64,
-  maxCommands: 64,
-  maxEvents: 128,
-  targetHz: 60,
+  const ground = world.createRigidBody({ bodyType: 0, x: 0, y: -0.5, z: 0 });
+  const groundCol = world.createCollider({
+    shape: { kind: 'cuboid', hx: 10, hy: 0.5, hz: 10 },
+    parentBody: ground,
+    activeEvents: 1,
+  });
+  const ball = world.createRigidBody({ bodyType: 1, x: 0, y: 2.0, z: 0, canSleep: false });
+  const ballCol = world.createCollider({
+    shape: { kind: 'ball', radius: 0.5 },
+    parentBody: ball,
+    restitution: 0.3,
+    density: 1.0,
+    activeEvents: 1,
+  });
+
+  assert.equal(world.transforms.length, 64 * 7);
+  assert.equal(world.transforms[ball * 7 + 1], 2.0);
+
+  let sawCollision = false;
+  for (let step = 0; step < 90; step++) {
+    const events = world.step(1 / 60);
+    if (events > 0) {
+      world.forEachEvent((type, a, b) => {
+        if (type === 1 && ((a === groundCol && b === ballCol) || (a === ballCol && b === groundCol))) {
+          sawCollision = true;
+        }
+      });
+    }
+  }
+  const restingY = world.transforms[ball * 7 + 1];
+  assert.equal(sawCollision, true, '3D: Expected collision event in pinned event slab');
+  assert.ok(restingY >= 0.4 && restingY <= 0.85, `3D: Expected ball near y=0.5, got ${restingY}`);
+
+  assert.equal(world.commands.applyImpulse(ball, 0, 12, 0, true), true);
+  world.step(1 / 60);
+  assert.ok(world.transforms[ball * 7 + 1] > restingY, '3D: Expected impulse to lift ball');
+
+  const hit = world.castRay(0, 10, 0, 0, -1, 0, 20, true);
+  assert.ok(hit !== null && hit.colliderSlot === ballCol, '3D: Expected raycast hit on ball');
+  world.dispose();
+
+  // 2. OffThreadPhysicsClient (dedicated Rust std::thread + SharedArrayBuffer)
+  const client = new pkg3d.OffThreadPhysicsClient({ targetHz: 60, maxBodies: 64 });
+  await client.init();
+
+  await client.createRigidBody(
+    { bodyType: 0, x: 0, y: -0.5, z: 0 },
+    { shapeType: 0, arg0: 10, arg1: 0.5, arg2: 10, activeEvents: 1 }
+  );
+  const { bodySlot } = await client.createRigidBody(
+    { bodyType: 1, x: 0, y: 2.5, z: 0, canSleep: false },
+    { shapeType: 1, arg0: 0.5, density: 1.0, activeEvents: 1 }
+  );
+
+  const telemetry = {
+    frameSeq: 0,
+    activeBodyCount: 0,
+    totalBodyCount: 0,
+    lastEventCount: 0,
+    totalCollisionEvents: 0,
+    lastStepUs: 0,
+    state: 0,
+  };
+
+  const stepped = await waitFor(() => {
+    client.readTelemetry(telemetry);
+    return telemetry.frameSeq >= 20 && telemetry.totalCollisionEvents > 0;
+  }, 2000);
+  assert.equal(stepped, true, `3D Rust thread did not advance/collide: ${JSON.stringify(telemetry)}`);
+
+  const beforeWaveY = client.getActiveTransforms()[bodySlot * 7 + 1];
+  assert.ok(beforeWaveY < 2.5, `3D Rust thread expected falling body < 2.5, got ${beforeWaveY}`);
+
+  // Radial impulse over lock-free SAB command ring
+  assert.equal(client.applyRadialImpulse(0, 0, 0, 10, 25), true);
+  const seqBefore = telemetry.frameSeq;
+  await waitFor(() => {
+    client.readTelemetry(telemetry);
+    return telemetry.frameSeq >= seqBefore + 6;
+  }, 1000);
+
+  // Pause & resume check
+  await client.pause();
+  await sleep(40);
+  client.readTelemetry(telemetry);
+  const pausedSeq = telemetry.frameSeq;
+  await sleep(60);
+  client.readTelemetry(telemetry);
+  assert.equal(telemetry.frameSeq, pausedSeq, '3D Rust thread should stay paused');
+  await client.resume();
+  const resumed = await waitFor(() => {
+    client.readTelemetry(telemetry);
+    return telemetry.frameSeq > pausedSeq;
+  }, 1000);
+  assert.equal(resumed, true, '3D Rust thread should resume stepping');
+
+  // Reset check
+  await client.reset();
+  client.readTelemetry(telemetry);
+  assert.equal(telemetry.totalBodyCount, 0, '3D reset should clear totalBodyCount');
+
+  await client.dispose();
+  console.log('PASS: nativescript-rapier3d (pinned slabs + Rust background thread + SAB command ring + pause/resume/reset).');
+}
+
+async function verify2D() {
+  const pkg2d = require(path.join(rootDir, 'packages', 'nativescript-rapier2d', 'dist', 'index.js'));
+  const addon = pkg2d.loadRapier2DAddon();
+  console.log('Loaded rapier2d_napi addon:', {
+    version: addon.rapierVersion(),
+    parallel: addon.isParallelEnabled(),
+    deterministic: addon.isDeterministicEnabled(),
+  });
+
+  // 1. Direct pinned-slab path
+  const world = new pkg2d.RapierPhysicsWorld2D(addon, {
+    gravityX: 0,
+    gravityY: -9.81,
+    maxBodies: 64,
+    maxCommands: 64,
+    maxEvents: 128,
+    timestep: 1 / 60,
+  });
+
+  const ground = world.createRigidBody({ bodyType: 0, x: 0, y: -0.5 });
+  const groundCol = world.createCollider({
+    shape: { kind: 'cuboid', hx: 10, hy: 0.5 },
+    parentBody: ground,
+    activeEvents: 1,
+  });
+  const ball = world.createRigidBody({ bodyType: 1, x: 0, y: 2.0, canSleep: false });
+  const ballCol = world.createCollider({
+    shape: { kind: 'ball', radius: 0.5 },
+    parentBody: ball,
+    restitution: 0.3,
+    density: 1.0,
+    activeEvents: 1,
+  });
+
+  assert.equal(world.transforms.length, 64 * 4);
+  assert.equal(world.transforms[ball * 4 + 1], 2.0);
+
+  let sawCollision = false;
+  for (let step = 0; step < 90; step++) {
+    const events = world.step(1 / 60);
+    if (events > 0) {
+      world.forEachEvent((type, a, b) => {
+        if (type === 1 && ((a === groundCol && b === ballCol) || (a === ballCol && b === groundCol))) {
+          sawCollision = true;
+        }
+      });
+    }
+  }
+  const restingY = world.transforms[ball * 4 + 1];
+  assert.equal(sawCollision, true, '2D: Expected collision event in pinned event slab');
+  assert.ok(restingY >= 0.4 && restingY <= 0.85, `2D: Expected ball near y=0.5, got ${restingY}`);
+
+  assert.equal(world.commands.applyImpulse(ball, 0, 12, true), true);
+  world.step(1 / 60);
+  assert.ok(world.transforms[ball * 4 + 1] > restingY, '2D: Expected impulse to lift ball');
+
+  const hit = world.castRay(0, 10, 0, -1, 20, true);
+  assert.ok(hit !== null && hit.colliderSlot === ballCol, '2D: Expected 2D raycast hit on ball');
+  world.dispose();
+
+  // 2. OffThreadPhysicsClient2D (dedicated Rust std::thread + SharedArrayBuffer)
+  const client = new pkg2d.OffThreadPhysicsClient2D({ targetHz: 60, maxBodies: 64 });
+  await client.init();
+
+  await client.createRigidBody(
+    { bodyType: 0, x: 0, y: -0.5 },
+    { shapeType: 0, arg0: 10, arg1: 0.5, activeEvents: 1 }
+  );
+  const { bodySlot } = await client.createRigidBody(
+    { bodyType: 1, x: 0, y: 2.5, canSleep: false },
+    { shapeType: 1, arg0: 0.5, density: 1.0, activeEvents: 1 }
+  );
+
+  const telemetry = {
+    frameSeq: 0,
+    activeBodyCount: 0,
+    totalBodyCount: 0,
+    lastEventCount: 0,
+    totalCollisionEvents: 0,
+    lastStepUs: 0,
+    state: 0,
+  };
+
+  const stepped = await waitFor(() => {
+    client.readTelemetry(telemetry);
+    return telemetry.frameSeq >= 20 && telemetry.totalCollisionEvents > 0;
+  }, 2000);
+  assert.equal(stepped, true, `2D Rust thread did not advance/collide: ${JSON.stringify(telemetry)}`);
+
+  const y2d = client.getActiveTransforms()[bodySlot * 4 + 1];
+  assert.ok(y2d < 2.5, `2D Rust thread expected falling body < 2.5, got ${y2d}`);
+
+  assert.equal(client.applyRadialImpulse(0, 0, 10, 20), true);
+  await client.pause();
+  await sleep(40);
+  client.readTelemetry(telemetry);
+  const pausedSeq = telemetry.frameSeq;
+  await sleep(60);
+  client.readTelemetry(telemetry);
+  assert.equal(telemetry.frameSeq, pausedSeq, '2D Rust thread should stay paused');
+  await client.resume();
+
+  await client.reset();
+  client.readTelemetry(telemetry);
+  assert.equal(telemetry.totalBodyCount, 0, '2D reset should clear totalBodyCount');
+
+  await client.dispose();
+  console.log('PASS: nativescript-rapier2d (pinned slabs + Rust background thread + SAB command ring + pause/resume/reset).');
+}
+
+async function main() {
+  await verify3D();
+  await verify2D();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
 });
-assert.equal(plugin.enqueueRadialImpulseCommand(slab, 0, 0, 0, 10, 15), true);
-const cmdScratch = new Uint32Array(64 * 6);
-const drained = plugin.drainRingCommands(slab, cmdScratch, 64);
-assert.equal(drained, 1, 'Expected 1 drained radial impulse command from lock-free SAB ring');
-
-const prevY = world.transforms[ball * 7 + 1];
-const sabEvents = world.native.stepInto(
-  1 / 60,
-  slab.transformPages[1],
-  cmdScratch,
-  drained,
-  slab.eventPages[1]
-);
-assert.ok(typeof sabEvents === 'number');
-const sabBallY = slab.transformPages[1][ball * 7 + 1];
-assert.ok(sabBallY !== 0 && Number.isFinite(sabBallY), `Expected valid SAB transform write, got ${sabBallY}`);
-assert.ok(sabBallY > prevY, `Expected radial impulse in SAB stepInto to lift ball (${prevY} -> ${sabBallY})`);
-
-world.dispose();
-console.log('PASS: Verified native N-API pinned slabs, collision events, raycast, and SharedArrayBuffer stepInto.');

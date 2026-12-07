@@ -1,0 +1,2 @@
+OTHER_LDFLAGS = $(inherited) -ObjC -force_load "$(PODS_ROOT)/../../node_modules/@herefishyfish/nativescript-rapier2d/platforms/ios/Rapier2dNapi.xcframework/ios-arm64/librapier2d_napi.a"
+OTHER_LDFLAGS[sdk=iphonesimulator*] = $(inherited) -ObjC -force_load "$(PODS_ROOT)/../../node_modules/@herefishyfish/nativescript-rapier2d/platforms/ios/Rapier2dNapi.xcframework/ios-arm64-simulator/librapier2d_napi.a"

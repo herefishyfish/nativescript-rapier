@@ -14,7 +14,8 @@
     "@nativescript/canvas-polyfill": "^3.0.23",
     "@nativescript/core": "https://pkg.pr.new/@nativescript/core@11620",
     "@nativescript/font-manager": "^1.0.25",
-    "nativescript-rapier": "workspace:*",
+    "@herefishyfish/nativescript-rapier2d": "workspace:*",
+    "@herefishyfish/nativescript-rapier3d": "workspace:*",
     "pixi.js": "^7.4.3",
     "pixi3d": "^2.5.0",
     "three": "^0.187.0"

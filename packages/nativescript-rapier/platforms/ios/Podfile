@@ -1,7 +1,0 @@
-# NativeScript 9.1+ iOS static N-API packaging.
-# CI assembles platforms/ios/RapierNapi.xcframework from:
-#   - aarch64-apple-ios       (librapier_napi.a)
-#   - aarch64-apple-ios-sim   (librapier_napi.a)
-# NativeScript CLI automatically embeds any *.xcframework and compiles src/*.c
-# placed under platforms/ios/ when building the iOS Xcode workspace.
-platform :ios, '13.0'

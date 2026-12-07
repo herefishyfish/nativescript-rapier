@@ -4,15 +4,17 @@
   "version": "0.1.0",
   "packageManager": "pnpm@10.33.4",
   "scripts": {
-    "build:rust": "cargo build --release -p rapier-napi",
+    "build:rust": "cargo build --release -p rapier3d-napi -p rapier2d-napi",
+    "build:rust:3d": "cargo build --release -p rapier3d-napi",
+    "build:rust:2d": "cargo build --release -p rapier2d-napi",
     "test:rust": "cargo test --workspace",
-    "test:rust:deterministic": "cargo test -p rapier-napi --no-default-features --features deterministic",
-    "test:rust:2d": "cargo test -p rapier-napi --features rapier2d",
-    "build:plugin": "pnpm --filter nativescript-rapier build",
-    "typecheck:plugin": "pnpm --filter nativescript-rapier typecheck",
+    "test:rust:deterministic": "cargo test -p rapier3d-napi -p rapier2d-napi --no-default-features --features deterministic",
+    "build:plugins": "pnpm --filter @herefishyfish/nativescript-rapier3d --filter @herefishyfish/nativescript-rapier2d build",
+    "typecheck:plugins": "pnpm --filter @herefishyfish/nativescript-rapier3d --filter @herefishyfish/nativescript-rapier2d typecheck",
     "typecheck:demo": "pnpm --filter demo-nativescript typecheck",
-    "typecheck": "pnpm run typecheck:plugin && pnpm run typecheck:demo",
+    "typecheck": "pnpm run typecheck:plugins && pnpm run typecheck:demo",
     "test:native": "node scripts/verify-native-addon.mjs",
-    "stage:windows": "node scripts/stage-native-binary.mjs"
+    "stage:windows": "node scripts/stage-native-binary.mjs",
+    "stage:native": "node scripts/stage-native-binary.mjs"
   }
 }

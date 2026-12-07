@@ -10,6 +10,12 @@ importers:
 
   apps/demo-nativescript:
     dependencies:
+      '@herefishyfish/nativescript-rapier2d':
+        specifier: workspace:*
+        version: link:../../packages/nativescript-rapier2d
+      '@herefishyfish/nativescript-rapier3d':
+        specifier: workspace:*
+        version: link:../../packages/nativescript-rapier3d
       '@nativescript/canvas':
         specifier: ^3.0.23
         version: 3.0.23
@@ -22,9 +28,6 @@ importers:
       '@nativescript/font-manager':
         specifier: ^1.0.25
         version: 1.0.25
-      nativescript-rapier:
-        specifier: workspace:*
-        version: link:../../packages/nativescript-rapier
       pixi.js:
         specifier: ^7.4.3
         version: 7.4.3
@@ -54,7 +57,19 @@ importers:
         specifier: ~5.9.3
         version: 5.9.3
 
-  packages/nativescript-rapier:
+  packages/nativescript-rapier2d:
+    devDependencies:
+      '@nativescript/core':
+        specifier: ^9.1.4
+        version: 9.1.4
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/nativescript-rapier3d:
     devDependencies:
       '@nativescript/core':
         specifier: ^9.1.4

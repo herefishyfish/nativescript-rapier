@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <_NSRapier3dArch Condition="'$(NSLibPlatform)' != ''">$(NSLibPlatform)</_NSRapier3dArch>
+    <_NSRapier3dArch Condition="'$(_NSRapier3dArch)' == '' and ('$(Platform)' == 'ARM64' or '$(Platform)' == 'arm64')">arm64</_NSRapier3dArch>
+    <_NSRapier3dArch Condition="'$(_NSRapier3dArch)' == '' or '$(_NSRapier3dArch)' == 'x86_64'">x64</_NSRapier3dArch>
+    <_NSRapier3dDir>$(MSBuildThisFileDirectory)$(_NSRapier3dArch)\</_NSRapier3dDir>
+  </PropertyGroup>
+
+  <Target Name="CopyNativeScriptRapier3d" AfterTargets="Build">
+    <ItemGroup>
+      <_NSRapier3dFiles Include="$(_NSRapier3dDir)*.node;$(_NSRapier3dDir)*.dll" />
+    </ItemGroup>
+    <Warning Text="[nativescript-rapier3d] No native module for $(_NSRapier3dArch) in $(_NSRapier3dDir); run pnpm run build:rust then pnpm run stage:windows." Condition="!Exists('$(_NSRapier3dDir)rapier3d_napi.node')" />
+    <Copy SourceFiles="@(_NSRapier3dFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRANSFORM_STRIDE } from 'nativescript-rapier';
+import { TRANSFORM_STRIDE } from '@herefishyfish/nativescript-rapier3d';
 import { CanvasSurface, PhysicsDemoScene, TrackedBody } from './scene.types';
 
 const MAX_INSTANCES_PER_SHAPE = 1024;

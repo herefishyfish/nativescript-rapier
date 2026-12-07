@@ -25,6 +25,9 @@
         <Button text="Pixi3D"
                 tap="onSelectPixi"
                 class="{{ activeScene === 'pixi' ? 'hud-btn hud-btn-active' : 'hud-btn' }}" />
+        <Button text="Pixi 2D"
+                tap="onSelectPixi2D"
+                class="{{ activeScene === 'pixi2d' ? 'hud-btn hud-btn-active' : 'hud-btn' }}" />
         <Button text="+50 Bodies"
                 tap="onSpawnBurst"
                 class="hud-btn" />
@@ -49,6 +52,12 @@
                      height="100%"
                      visibility="{{ activeScene === 'pixi' ? 'visible' : 'collapsed' }}"
                      ready="onPixiCanvasReady" />
+
+      <canvas:Canvas id="pixi2dCanvas"
+                     width="100%"
+                     height="100%"
+                     visibility="{{ activeScene === 'pixi2d' ? 'visible' : 'collapsed' }}"
+                     ready="onPixi2dCanvasReady" />
     </GridLayout>
   </GridLayout>
 </Page>

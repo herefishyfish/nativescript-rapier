@@ -1,0 +1,27 @@
+[package]
+name = "rapier3d-napi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Zero-overhead N-API v8 native binding for upstream rapier3d with shared typed-array memory slabs and a dedicated Rust background simulation thread."
+
+[lib]
+name = "rapier3d_napi"
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+default = ["parallel"]
+parallel = ["rapier3d/parallel", "rapier-napi-common/parallel"]
+deterministic = ["rapier3d/enhanced-determinism"]
+simd8 = ["rapier3d/simd8"]
+
+[dependencies]
+napi = { version = "3.16.3", default-features = false, features = ["napi8"] }
+napi-derive = { version = "3.7.2", default-features = false }
+rapier-napi-common = { path = "../rapier-napi-common" }
+rapier3d = { version = "0.36.1" }
+
+[build-dependencies]
+napi-build = "2.7.0"

@@ -1,0 +1,5 @@
+# NativeScript 9.1+ iOS static N-API packaging for nativescript-rapier2d.
+# CI assembles platforms/ios/Rapier2dNapi.xcframework from:
+#   - aarch64-apple-ios       (librapier2d_napi.a)
+#   - aarch64-apple-ios-sim   (librapier2d_napi.a)
+platform :ios, '13.0'
