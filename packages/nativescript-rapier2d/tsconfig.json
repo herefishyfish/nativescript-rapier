@@ -19,6 +19,7 @@
     "common.ts",
     "physics-slab.ts",
     "client.ts",
+    "compat.ts",
     "index.ts",
     "index.ios.ts",
     "index.android.ts",

@@ -3,6 +3,8 @@ import { NativeRapier2DAddon, validateNative2DAddon } from './common';
 export * from './common';
 export * from './physics-slab';
 export * from './client';
+export * from './compat';
+export { default } from './compat';
 
 declare const __non_webpack_require__: ((id: string) => unknown) | undefined;
 

@@ -7,6 +7,8 @@ import { loadRapier2DAddon as loadIos } from './index.ios';
 export * from './common';
 export * from './physics-slab';
 export * from './client';
+export * from './compat';
+export { default } from './compat';
 
 declare const __ANDROID__: boolean | undefined;
 declare const __APPLE__: boolean | undefined;

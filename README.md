@@ -22,10 +22,11 @@ Monorepo containing zero-overhead Rust N-API v8 bindings for upstream [Rapier](h
 
 ## Architecture
 
-Each binding splits work into two paths:
+Each binding splits work into three layers:
 
-1. **Cold path:** Thin `#[napi]` methods handle world setup, rigid body creation and removal, collider attachment, joints, and raycasting. Entities use compact `u32` slot indices instead of per-entity JavaScript class wrappers.
-2. **Hot path (zero-copy `SharedArrayBuffer` + dedicated Rust thread):**
+1. **Drop-in `@dimforge/rapier3d` / `@dimforge/rapier2d` TypeScript polyfill (`compat.ts`):** Exposes `RAPIER.init()`, `World`, `RigidBodyDesc`, `ColliderDesc`, `JointData`, `EventQueue`, `Ray`, and body/collider handles over the zero-copy slab so existing WASM Rapier code runs natively on the main thread (Rayon-parallelized inside Rust) via a simple webpack alias.
+2. **Cold path:** Thin `#[napi]` methods handle world setup, rigid body creation and removal, collider attachment, joints, and raycasting. Entities use compact `u32` slot indices instead of per-entity JavaScript class wrappers.
+3. **Hot path (zero-copy `SharedArrayBuffer` + optional dedicated Rust thread):**
    - `OffThreadPhysicsClient` (3D) and `OffThreadPhysicsClient2D` (2D) allocate a single `SharedArrayBuffer` partitioned into a 64-byte `Int32Array` atomic header, two double-buffered transform pages, two double-buffered collision event pages, and a lock-free `Atomics.compareExchange` command ring.
    - `startBackgroundLoop` pins those TypedArray views via `napi_ref` and runs a dedicated Rust `std::thread` (`rapier-sim-loop`) at 60 or 120 Hz, stepping Rapier (parallelized internally via Rayon) directly into the inactive page and flipping `ActivePage` with an atomic release store.
    - Because there is no JS `Worker` or `postMessage`, off-thread physics works identically on Android, iOS, Windows, Xbox GDK, and Linux, keeps main-thread physics overhead down to ~5 µs per frame (just reading the float array), and avoids booting a second JS engine.

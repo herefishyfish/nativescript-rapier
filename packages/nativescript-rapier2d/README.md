@@ -1,6 +1,6 @@
 # @herefishyfish/nativescript-rapier2d
 
-Zero-overhead NativeScript 9.1+ N-API v8 binding for upstream [`rapier2d`](https://rapier.rs/) with shared typed-array memory slabs and a dedicated Rust background simulation thread.
+Zero-overhead NativeScript 9.1+ N-API v8 native replacement for `@dimforge/rapier2d` / `@dimforge/rapier2d-compat`, backed by upstream [`rapier2d`](https://rapier.rs/), Rayon multi-threading, zero-copy `Float32Array` slabs, and an optional dedicated Rust background simulation thread.
 
 ## Install
 
@@ -8,31 +8,45 @@ Zero-overhead NativeScript 9.1+ N-API v8 binding for upstream [`rapier2d`](https
 npm install @herefishyfish/nativescript-rapier2d
 ```
 
-## Quick Start (Off-Thread Rust Simulation Loop)
+## Drop-In `@dimforge/rapier2d` Polyfill
+
+Use the standard Dimforge API directly (or alias `@dimforge/rapier2d` and `@dimforge/rapier2d-compat` in `webpack.config.js` to swap WASM for native N-API with zero app changes):
 
 ```ts
-import { BodyType, OffThreadPhysicsClient2D, Shape2DType, TRANSFORM_2D_STRIDE } from '@herefishyfish/nativescript-rapier2d';
+import RAPIER from '@herefishyfish/nativescript-rapier2d';
+
+await RAPIER.init();
+
+const world = new RAPIER.World({ x: 0, y: -9.81 });
+const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5));
+world.createCollider(RAPIER.ColliderDesc.cuboid(20, 0.5), ground);
+
+const ball = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 5));
+world.createCollider(RAPIER.ColliderDesc.ball(0.5).setRestitution(0.4), ball);
+
+// Synchronous main-thread step (Rayon multi-threaded inside Rust), matching WASM Rapier semantics:
+world.step();
+const pos = ball.translation(); // reads directly from the zero-copy Float32Array slab
+const angle = ball.rotation();
+```
+
+To redirect existing `@dimforge/rapier2d` imports in NativeScript `webpack.config.js`:
+
+```js
+config.resolve.alias.set('@dimforge/rapier2d', '@herefishyfish/nativescript-rapier2d');
+config.resolve.alias.set('@dimforge/rapier2d-compat', '@herefishyfish/nativescript-rapier2d');
+```
+
+## Zero-Allocation Slab & Off-Thread Rust Loop
+
+For high body counts, read `world.transforms` (`[x, y, angle, 0]` per slot) directly or use `OffThreadPhysicsClient2D` to run Rapier on a dedicated Rust `std::thread` over a lock-free double-buffered `SharedArrayBuffer`:
+
+```ts
+import { BodyType, OffThreadPhysicsClient2D, Shape2DType } from '@herefishyfish/nativescript-rapier2d';
 
 const physics = new OffThreadPhysicsClient2D({ targetHz: 60, maxBodies: 1024 });
 await physics.init();
-
-await physics.createRigidBody(
-  { bodyType: BodyType.Fixed, x: 0, y: -0.5 },
-  { shapeType: Shape2DType.Cuboid, arg0: 20, arg1: 0.5 }
-);
-
-const { bodySlot } = await physics.createRigidBody(
-  { bodyType: BodyType.Dynamic, x: 0, y: 5 },
-  { shapeType: Shape2DType.Ball, arg0: 0.5, density: 1.0 }
-);
-
-// Inside requestAnimationFrame: lock-free, zero-allocation transform read
-// Layout per body: [x, y, angle, 0] (4 floats)
-const transforms = physics.getActiveTransforms();
-const base = bodySlot * TRANSFORM_2D_STRIDE;
-const x = transforms[base];
-const y = transforms[base + 1];
-const angle = transforms[base + 2];
+const transforms = physics.getActiveTransforms(); // lock-free, zero allocations
 ```
 
 ## Platforms

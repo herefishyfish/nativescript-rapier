@@ -254,9 +254,123 @@ async function verify2D() {
   console.log('PASS: nativescript-rapier2d (pinned slabs + Rust background thread + SAB command ring + pause/resume/reset).');
 }
 
+async function verifyDimforgeCompat3D() {
+  const mod = require(path.join(rootDir, 'packages', 'nativescript-rapier3d', 'dist', 'index.js'));
+  const RAPIER = mod.default;
+  await RAPIER.init();
+  assert.ok(typeof RAPIER.version() === 'string');
+
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
+  const groundCol = world.createCollider(RAPIER.ColliderDesc.cuboid(10, 0.5, 10), ground);
+
+  const ball = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 2.0, 0).setCanSleep(false).setUserData('ball3d')
+  );
+  const ballCol = world.createCollider(
+    RAPIER.ColliderDesc.ball(0.5).setRestitution(0.3).setDensity(1.0),
+    ball
+  );
+  assert.equal(ball.userData, 'ball3d');
+  assert.equal(ballCol.parent(), ball);
+
+  const queue = new RAPIER.EventQueue(true);
+  let sawStart = false;
+  for (let i = 0; i < 90; i++) {
+    world.step(queue);
+    queue.drainCollisionEvents((h1, h2, started) => {
+      if (started && ((h1 === groundCol.handle && h2 === ballCol.handle) || (h1 === ballCol.handle && h2 === groundCol.handle))) {
+        sawStart = true;
+      }
+    });
+  }
+  const pos = ball.translation();
+  assert.equal(sawStart, true, 'Compat 3D: expected collision start event in EventQueue');
+  assert.ok(pos.y >= 0.4 && pos.y <= 0.85, `Compat 3D: expected resting ball near y=0.5, got ${pos.y}`);
+
+  ball.applyImpulse({ x: 0, y: 12, z: 0 }, true);
+  world.step();
+  assert.ok(ball.translation().y > pos.y, 'Compat 3D: expected applyImpulse to lift ball');
+
+  const hit = world.castRayAndGetNormal(new RAPIER.Ray({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }), 20, true);
+  assert.ok(hit !== null && hit.collider === ballCol && hit.normal.y > 0.5, 'Compat 3D: expected raycast normal hit');
+
+  const joint = world.createImpulseJoint(
+    RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }),
+    ground,
+    ball,
+    true
+  );
+  assert.equal(joint.isValid(), true);
+  world.removeImpulseJoint(joint, true);
+  assert.equal(joint.isValid(), false);
+
+  queue.free();
+  world.free();
+  console.log('PASS: @herefishyfish/nativescript-rapier3d Dimforge compat API (World, Descs, EventQueue, Joints, Raycast).');
+}
+
+async function verifyDimforgeCompat2D() {
+  const mod = require(path.join(rootDir, 'packages', 'nativescript-rapier2d', 'dist', 'index.js'));
+  const RAPIER = mod.default;
+  await RAPIER.init();
+  assert.ok(typeof RAPIER.version() === 'string');
+
+  const world = new RAPIER.World({ x: 0, y: -9.81 });
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5));
+  const groundCol = world.createCollider(RAPIER.ColliderDesc.cuboid(10, 0.5), ground);
+
+  const ball = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 2.0).setRotation(0.25).setCanSleep(false).setUserData('ball2d')
+  );
+  const ballCol = world.createCollider(
+    RAPIER.ColliderDesc.ball(0.5).setRestitution(0.3).setDensity(1.0),
+    ball
+  );
+  assert.equal(ball.userData, 'ball2d');
+  assert.equal(typeof ball.rotation(), 'number');
+
+  const queue = new RAPIER.EventQueue(true);
+  let sawStart = false;
+  for (let i = 0; i < 90; i++) {
+    world.step(queue);
+    queue.drainCollisionEvents((h1, h2, started) => {
+      if (started && ((h1 === groundCol.handle && h2 === ballCol.handle) || (h1 === ballCol.handle && h2 === groundCol.handle))) {
+        sawStart = true;
+      }
+    });
+  }
+  const pos = ball.translation();
+  assert.equal(sawStart, true, 'Compat 2D: expected collision start event in EventQueue');
+  assert.ok(pos.y >= 0.4 && pos.y <= 0.85, `Compat 2D: expected resting ball near y=0.5, got ${pos.y}`);
+
+  ball.applyImpulse({ x: 0, y: 12 }, true);
+  world.step();
+  assert.ok(ball.translation().y > pos.y, 'Compat 2D: expected applyImpulse to lift ball');
+
+  const hit = world.castRayAndGetNormal(new RAPIER.Ray({ x: 0, y: 10 }, { x: 0, y: -1 }), 20, true);
+  assert.ok(hit !== null && hit.collider === ballCol && hit.normal.y > 0.5, 'Compat 2D: expected 2D raycast normal hit');
+
+  const joint = world.createImpulseJoint(
+    RAPIER.JointData.revolute({ x: 0, y: 0 }, { x: 0, y: 1 }),
+    ground,
+    ball,
+    true
+  );
+  assert.equal(joint.isValid(), true);
+  world.removeImpulseJoint(joint, true);
+  assert.equal(joint.isValid(), false);
+
+  queue.free();
+  world.free();
+  console.log('PASS: @herefishyfish/nativescript-rapier2d Dimforge compat API (World, Descs, EventQueue, Joints, Raycast).');
+}
+
 async function main() {
   await verify3D();
   await verify2D();
+  await verifyDimforgeCompat3D();
+  await verifyDimforgeCompat2D();
 }
 
 main().catch((err) => {
