@@ -1,0 +1,16 @@
+def rapierPluginAndroidDir = buildscript.sourceFile.parentFile
+def rapierJniLibsDir = new File(rapierPluginAndroidDir, "src/main/jniLibs")
+
+android {
+    sourceSets {
+        main {
+            jniLibs.srcDir rapierJniLibsDir
+        }
+    }
+
+    packagingOptions {
+        pickFirst 'lib/arm64-v8a/librapier_napi.so'
+        pickFirst 'lib/armeabi-v7a/librapier_napi.so'
+        pickFirst 'lib/x86_64/librapier_napi.so'
+    }
+}

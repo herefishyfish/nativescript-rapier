@@ -1,0 +1,18 @@
+{
+  "name": "nativescript-rapier-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "build:rust": "cargo build --release -p rapier-napi",
+    "test:rust": "cargo test --workspace",
+    "test:rust:deterministic": "cargo test -p rapier-napi --no-default-features --features deterministic",
+    "test:rust:2d": "cargo test -p rapier-napi --features rapier2d",
+    "build:plugin": "pnpm --filter nativescript-rapier build",
+    "typecheck:plugin": "pnpm --filter nativescript-rapier typecheck",
+    "typecheck:demo": "pnpm --filter demo-nativescript typecheck",
+    "typecheck": "pnpm run typecheck:plugin && pnpm run typecheck:demo",
+    "test:native": "node scripts/verify-native-addon.mjs",
+    "stage:windows": "node scripts/stage-native-binary.mjs"
+  }
+}

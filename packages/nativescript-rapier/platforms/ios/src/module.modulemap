@@ -1,0 +1,4 @@
+module RapierNapi {
+    header "rapier_napi.h"
+    export *
+}

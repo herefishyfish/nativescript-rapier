@@ -1,0 +1,323 @@
+name: Build and Verify NativeScript Rapier
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test-and-typecheck:
+    name: Rust Tests & TypeScript Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run default parallel physics tests
+        run: cargo test --workspace
+
+      - name: Run deterministic feature tests
+        run: cargo test -p rapier-napi --no-default-features --features deterministic
+
+      - name: Run rapier2d feature tests
+        run: cargo test -p rapier-napi --features rapier2d
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build plugin & typecheck workspace
+        run: |
+          pnpm run build:plugin
+          pnpm run typecheck
+
+  build-linux:
+    name: Build Linux (${{ matrix.target }})
+    needs: test-and-typecheck
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            artifact: rapier_napi.linux-x64-gnu.node
+            linker: ""
+          - target: aarch64-unknown-linux-gnu
+            artifact: rapier_napi.linux-arm64-gnu.node
+            linker: aarch64-linux-gnu-gcc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross-compilation linker
+        if: matrix.linker != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-${{ matrix.target }}
+
+      - name: Build cdylib for ${{ matrix.target }}
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.linker }}
+        run: cargo build --release -p rapier-napi --target ${{ matrix.target }}
+
+      - name: Stage artifact into packages/nativescript-rapier/platforms/linux/
+        run: |
+          mkdir -p packages/nativescript-rapier/platforms/linux
+          cp target/${{ matrix.target }}/release/librapier_napi.so packages/nativescript-rapier/platforms/linux/${{ matrix.artifact }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.target }}
+          path: packages/nativescript-rapier/platforms/linux/${{ matrix.artifact }}
+
+  build-windows:
+    name: Build Windows (${{ matrix.target }})
+    needs: test-and-typecheck
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            artifact: rapier_napi.win32-x64-msvc.node
+            arch: x64
+          - target: aarch64-pc-windows-msvc
+            artifact: rapier_napi.win32-arm64-msvc.node
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-${{ matrix.target }}
+
+      - name: Build cdylib for ${{ matrix.target }}
+        run: cargo build --release -p rapier-napi --target ${{ matrix.target }}
+
+      - name: Stage artifact into packages/nativescript-rapier/platforms/windows/
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "packages/nativescript-rapier/platforms/windows/${{ matrix.arch }}" | Out-Null
+          Copy-Item -Force "target/${{ matrix.target }}/release/rapier_napi.dll" "packages/nativescript-rapier/platforms/windows/${{ matrix.artifact }}"
+          Copy-Item -Force "target/${{ matrix.target }}/release/rapier_napi.dll" "packages/nativescript-rapier/platforms/windows/${{ matrix.arch }}/rapier_napi.node"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.target }}
+          path: |
+            packages/nativescript-rapier/platforms/windows/${{ matrix.artifact }}
+            packages/nativescript-rapier/platforms/windows/${{ matrix.arch }}/rapier_napi.node
+
+  build-xbox-gdk:
+    name: Build Xbox GDK (x86_64-pc-windows-msvc)
+    needs: test-and-typecheck
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: xbox-gdk-x64
+
+      - name: Build Xbox GDK x64 native addon
+        shell: pwsh
+        env:
+          # When running on a self-hosted Xbox GDK runner with GDK_LIB_DIR set,
+          # link against kernelx.lib and xgameplatform.lib via /NODEFAULTLIB:kernel32.lib.
+          # On standard GitHub-hosted windows-latest runners, produce an ABI-compatible
+          # Win64 x64 build with Xbox-safe CRT flags and AVX2 codegen.
+          GDK_LIB_DIR: ${{ vars.XBOX_GDK_LIB_DIR }}
+        run: |
+          $flags = @("-C", "target-cpu=x86-64-v3")
+          if ($env:GDK_LIB_DIR -and (Test-Path $env:GDK_LIB_DIR)) {
+            $flags += @(
+              "-C", "link-arg=/LIBPATH:$($env:GDK_LIB_DIR)",
+              "-C", "link-arg=/NODEFAULTLIB:kernel32.lib",
+              "-C", "link-arg=kernelx.lib",
+              "-C", "link-arg=xgameplatform.lib"
+            )
+          }
+          $env:RUSTFLAGS = ($flags -join " ")
+          cargo build --release -p rapier-napi --target x86_64-pc-windows-msvc
+
+      - name: Stage Xbox artifact into packages/nativescript-rapier/platforms/windows/
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path packages/nativescript-rapier/platforms/windows | Out-Null
+          Copy-Item -Force "target/x86_64-pc-windows-msvc/release/rapier_napi.dll" "packages/nativescript-rapier/platforms/windows/rapier_napi.xbox-x64.node"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xbox-gdk-x64
+          path: packages/nativescript-rapier/platforms/windows/rapier_napi.xbox-x64.node
+
+  build-android:
+    name: Build Android (${{ matrix.abi }})
+    needs: test-and-typecheck
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-linux-android
+            abi: arm64-v8a
+          - target: armv7-linux-androideabi
+            abi: armeabi-v7a
+          - target: x86_64-linux-android
+            abi: x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: android-${{ matrix.abi }}
+
+      - name: Build Android shared library (${{ matrix.abi }})
+        run: |
+          cargo ndk --platform 24 -t ${{ matrix.abi }} -o packages/nativescript-rapier/platforms/android/src/main/jniLibs build --release -p rapier-napi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.abi }}
+          path: packages/nativescript-rapier/platforms/android/src/main/jniLibs/${{ matrix.abi }}/librapier_napi.so
+
+  build-ios:
+    name: Build iOS XCFramework (device + simulator)
+    needs: test-and-typecheck
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ios-xcframework
+
+      - name: Build static libraries for iOS device and arm64 simulator
+        run: |
+          cargo build --release -p rapier-napi --target aarch64-apple-ios
+          cargo build --release -p rapier-napi --target aarch64-apple-ios-sim
+
+      - name: Package RapierNapi.xcframework
+        run: |
+          rm -rf packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+          mkdir -p target/ios-headers
+          cp packages/nativescript-rapier/platforms/ios/src/rapier_napi.h target/ios-headers/
+          cp packages/nativescript-rapier/platforms/ios/src/module.modulemap target/ios-headers/
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios/release/librapier_napi.a \
+            -headers target/ios-headers \
+            -library target/aarch64-apple-ios-sim/release/librapier_napi.a \
+            -headers target/ios-headers \
+            -output packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcframework
+          path: packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+
+  package-plugin:
+    name: Assemble Multi-Platform Plugin Tarball
+    needs: [build-linux, build-windows, build-xbox-gdk, build-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ci-artifacts
+
+      - name: Place prebuilt native artifacts into packages/nativescript-rapier/platforms/
+        run: |
+          mkdir -p packages/nativescript-rapier/platforms/linux
+          mkdir -p packages/nativescript-rapier/platforms/windows
+          mkdir -p packages/nativescript-rapier/platforms/android/src/main/jniLibs/arm64-v8a
+          mkdir -p packages/nativescript-rapier/platforms/android/src/main/jniLibs/armeabi-v7a
+          mkdir -p packages/nativescript-rapier/platforms/android/src/main/jniLibs/x86_64
+          mkdir -p packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework
+
+          cp ci-artifacts/linux-x86_64-unknown-linux-gnu/* packages/nativescript-rapier/platforms/linux/
+          cp ci-artifacts/linux-aarch64-unknown-linux-gnu/* packages/nativescript-rapier/platforms/linux/
+          cp -R ci-artifacts/windows-x86_64-pc-windows-msvc/* packages/nativescript-rapier/platforms/windows/
+          cp -R ci-artifacts/windows-aarch64-pc-windows-msvc/* packages/nativescript-rapier/platforms/windows/
+          cp ci-artifacts/xbox-gdk-x64/* packages/nativescript-rapier/platforms/windows/
+          cp ci-artifacts/android-arm64-v8a/librapier_napi.so packages/nativescript-rapier/platforms/android/src/main/jniLibs/arm64-v8a/
+          cp ci-artifacts/android-armeabi-v7a/librapier_napi.so packages/nativescript-rapier/platforms/android/src/main/jniLibs/armeabi-v7a/
+          cp ci-artifacts/android-x86_64/librapier_napi.so packages/nativescript-rapier/platforms/android/src/main/jniLibs/x86_64/
+          cp -R ci-artifacts/ios-xcframework/* packages/nativescript-rapier/platforms/ios/RapierNapi.xcframework/
+
+      - name: Setup pnpm & Node.js
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build and pack nativescript-rapier
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm run build:plugin
+          cd packages/nativescript-rapier
+          npm pack
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nativescript-rapier-tgz
+          path: packages/nativescript-rapier/*.tgz

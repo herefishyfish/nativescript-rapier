@@ -1,0 +1,33 @@
+{
+  "name": "nativescript-rapier",
+  "version": "0.1.0",
+  "description": "Zero-overhead NativeScript 9.1+ N-API binding for upstream Rapier physics with shared typed-array memory slabs and off-thread SharedArrayBuffer worker support.",
+  "main": "dist/index.js",
+  "types": "index.d.ts",
+  "license": "MIT OR Apache-2.0",
+  "nativescript": {
+    "platforms": {
+      "ios": "9.1.0",
+      "android": "9.1.0",
+      "windows": "9.1.0",
+      "linux": "9.1.0"
+    }
+  },
+  "files": [
+    "dist/**/*",
+    "index.d.ts",
+    "platforms/**/*"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "@nativescript/core": "^9.1.0"
+  },
+  "devDependencies": {
+    "@nativescript/core": "^9.1.4",
+    "@types/node": "^22.15.0",
+    "typescript": "~5.9.3"
+  }
+}

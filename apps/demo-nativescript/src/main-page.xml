@@ -1,0 +1,54 @@
+<Page xmlns="http://schemas.nativescript.org/tns.xsd"
+      xmlns:canvas="@nativescript/canvas"
+      navigatingTo="onNavigatingTo"
+      unloaded="onUnloaded"
+      actionBarHidden="true">
+  <GridLayout rows="auto, *">
+    <!-- Telemetry & Scene Control HUD -->
+    <StackLayout row="0" class="hud-bar">
+      <GridLayout columns="*, auto" marginBottom="6">
+        <Label col="0" text="{{ activeSceneLabel }}" class="hud-title" />
+        <Label col="1" text="{{ stepTimeLabel }}" class="hud-metric" />
+      </GridLayout>
+
+      <FlexboxLayout flexWrap="wrap" marginBottom="8">
+        <Label text="{{ fpsLabel }}" class="hud-metric" />
+        <Label text="{{ bodyCountLabel }}" class="hud-metric" />
+        <Label text="{{ awakeCountLabel }}" class="hud-metric" />
+        <Label text="{{ collisionCountLabel }}" class="hud-metric" />
+      </FlexboxLayout>
+
+      <FlexboxLayout flexWrap="wrap">
+        <Button text="Three.js 3D"
+                tap="onSelectThree"
+                class="{{ activeScene === 'three' ? 'hud-btn hud-btn-active' : 'hud-btn' }}" />
+        <Button text="Pixi3D"
+                tap="onSelectPixi"
+                class="{{ activeScene === 'pixi' ? 'hud-btn hud-btn-active' : 'hud-btn' }}" />
+        <Button text="+50 Bodies"
+                tap="onSpawnBurst"
+                class="hud-btn" />
+        <Button text="Impulse Wave"
+                tap="onTriggerWave"
+                class="hud-btn hud-btn-accent" />
+        <Button text="Reset"
+                tap="onReset"
+                class="hud-btn" />
+      </FlexboxLayout>
+    </StackLayout>
+
+    <GridLayout row="1" tap="onCanvasTap">
+      <canvas:Canvas id="threeCanvas"
+                     width="100%"
+                     height="100%"
+                     visibility="{{ activeScene === 'three' ? 'visible' : 'collapsed' }}"
+                     ready="onThreeCanvasReady" />
+
+      <canvas:Canvas id="pixiCanvas"
+                     width="100%"
+                     height="100%"
+                     visibility="{{ activeScene === 'pixi' ? 'visible' : 'collapsed' }}"
+                     ready="onPixiCanvasReady" />
+    </GridLayout>
+  </GridLayout>
+</Page>

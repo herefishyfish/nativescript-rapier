@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits"
+  ],
+  "labels": ["dependencies"],
+  "platformAutomerge": true,
+  "packageRules": [
+    {
+      "description": "Group upstream Rapier physics crates so 3D and 2D stay on matching versions",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["rapier3d", "rapier2d"],
+      "groupName": "rapier",
+      "schedule": ["before 6am on Monday"],
+      "automerge": true,
+      "automergeType": "pr",
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "Group napi-rs runtime, derive, and build crates together",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["napi", "napi-derive", "napi-build"],
+      "groupName": "napi-rs",
+      "schedule": ["before 6am on Monday"],
+      "automerge": true,
+      "automergeType": "pr",
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "Require manual review for breaking major crate releases",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["rapier3d", "rapier2d", "napi", "napi-derive", "napi-build"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+Page {
+  background-color: #0b101b;
+}
+
+.hud-bar {
+  background-color: #111827;
+  padding: 44 12 10 12;
+  border-bottom-width: 1;
+  border-bottom-color: #1e293b;
+}
+
+.hud-title {
+  color: #f8fafc;
+  font-size: 14;
+  font-weight: 700;
+}
+
+.hud-metric {
+  color: #38bdf8;
+  font-size: 12;
+  font-family: monospace;
+  margin-right: 12;
+}
+
+.hud-btn {
+  background-color: #1e293b;
+  color: #e2e8f0;
+  font-size: 11;
+  font-weight: 600;
+  border-radius: 6;
+  padding: 4 10;
+  margin: 0 6 6 0;
+  min-height: 34;
+  height: 34;
+}
+
+.hud-btn-active {
+  background-color: #0284c7;
+  color: #ffffff;
+}
+
+.hud-btn-accent {
+  background-color: #ea580c;
+  color: #ffffff;
+}
