@@ -6,8 +6,13 @@ use std::process::Command;
 fn main() {
     napi_build::setup();
 
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
-        link_nativescript_android_stub();
+    match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("android") => link_nativescript_android_stub(),
+        Ok("ios") | Ok("macos") => {
+            println!("cargo:rustc-cdylib-link-arg=-undefined");
+            println!("cargo:rustc-cdylib-link-arg=dynamic_lookup");
+        }
+        _ => {}
     }
 }
 
